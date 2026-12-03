@@ -50,6 +50,23 @@ const ALERTAS = {
     }
 };
 
+const CLASSIFICACOES = {
+    MQ135: [
+        { limite: 1000, texto: "Bom" },
+        { limite: 2000, texto: "Ruim" },
+        { limite: Infinity, texto: "Péssimo" }
+    ],
+    LDR: [
+        { limite: 50, texto: "Escuro" },
+        { limite: Infinity, texto: "Claro" }
+    ],
+    LDRTEMP: [
+        { limite: 18, texto: "Frio" },
+        { limite: 28, texto: "Normal" },
+        { limite: Infinity, texto: "Quente" }
+    ]
+};
+
 const leituras = {};
 const medias = {};
 let sensorAtual = "LDR";
@@ -147,6 +164,30 @@ function atualizarIndicadores() {
         .map(([, alerta]) => `<div class="alert alert-danger" role="alert">${alerta.mensagem}</div>`);
 
     document.querySelector("#alertas").innerHTML = mensagens.join("");
+
+    mostrarIndicador();
+}
+
+function mostrarIndicador() {
+    const indicador = document.querySelector("#indicadorAtual");
+    const atual = ultimaLeitura(sensorAtual);
+
+    if (!atual) {
+        indicador.style.display = "none";
+        return;
+    }
+
+    let texto = `${atual.valor}${SENSORES[sensorAtual].sufixo}`;
+
+    if (CLASSIFICACOES[sensorAtual]) {
+        const nivel = CLASSIFICACOES[sensorAtual].find(item => atual.valor < item.limite);
+
+        texto += ` · ${nivel.texto}`;
+    }
+
+    indicador.textContent = texto;
+    indicador.title = `Valor atual, leitura de ${formatarDataHora(atual.hora)}`;
+    indicador.style.display = "";
 }
 
 function atualizarTabela() {

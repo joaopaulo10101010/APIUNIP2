@@ -1,6 +1,4 @@
 from flask import Flask, render_template, request, redirect, url_for, jsonify, abort
-#from flask import flash
-#from Sensor import *
 from SensorRepositorio import *
 from Funcoes import *
 from Connection import Conexao
@@ -10,7 +8,6 @@ import os
 import threading
 import time
 import uuid
-
 import paho.mqtt.client as mqtt
 
 app = Flask(__name__)
@@ -150,15 +147,11 @@ QTD_LEITURAS_HISTORICO = 60
 QTD_DIAS_HISTORICO = 30
 INTERVALO_HISTORICO_SEGUNDOS = 10
 
-
 class ClienteMQTT:
 
     def __init__(self, con: Conexao):
         self.con = con
-        self.client = mqtt.Client(
-            mqtt.CallbackAPIVersion.VERSION2,
-            client_id=f"apiunip2-backend-{uuid.uuid4().hex[:8]}",
-        )
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"apiunip2-backend-{uuid.uuid4().hex[:8]}",)
         self.client.on_connect = self._ao_conectar
         self.client.on_disconnect = self._ao_desconectar
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)

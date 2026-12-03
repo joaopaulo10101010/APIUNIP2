@@ -720,3 +720,37 @@ body {
     cursor: pointer;
 
 }
+
+.cabecalho-resultados {
+
+    width: 100%;
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 10px;
+
+}
+
+.indicador-atual {
+
+    background-color: #EAEAEA;
+
+    border: 1px solid black;
+
+    border-radius: 20px;
+
+    padding: 4px 14px;
+
+    font-size: 14px;
+
+    font-weight: bold;
+
+    color: black;
+
+}
