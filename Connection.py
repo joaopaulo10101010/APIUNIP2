@@ -85,12 +85,12 @@ class Conexao:
         try:
 
             con = self.conectar()
-            query = f"{campo} AS CAMPO, {chave} AS CHAVE FROM {tabela} WHERE {chave} IN (?)"
+            query = f"SELECT {campo} AS CAMPO, {chave} AS CHAVE FROM {tabela} WHERE {chave} IN (?)"
 
             if clasula != "":
                 query += " " + clasula
 
-            retorno = con.execute(query,chave).fetchone()
+            retorno = con.execute(query,(valor,)).fetchone()
 
             if retorno is None:
                 return None
