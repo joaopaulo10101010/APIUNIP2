@@ -3,43 +3,50 @@ const parametros = new URLSearchParams(window.location.search);
 const BROKER_URL = parametros.get("broker") || "wss://broker.hivemq.com:8884/mqtt";
 const TOPICO = "unip/grupo13/estacao/#";
 const TOPICO_HISTORICO = "unip/grupo13/historico/#";
+const TOPICO_LOCALIZACAO = "unip/grupo13/localizacao";
+
 const MAX_LEITURAS = 200;
 
 const SENSORES = {
     LDR: {
         titulo: "INTENSIDADE MEDIA DE LUZ NOS ULTIMOS DIAS",
         unidade: "%",
-        sufixo: "%",
-        faixa: [0, 4095],
-        converter: valor => (valor / 4095) * 100
+        sufixo: "%"
     },
     MQ135: {
         titulo: "QUALIDADE DO AR NOS ULTIMOS DIAS",
-        unidade: "V",
-        sufixo: " V",
-        faixa: [0, 4095],
-        converter: valor => (valor / 4095) * 3.3
+        unidade: "ppm",
+        sufixo: " ppm"
     },
     BMP280: {
         titulo: "PRESSÃO MEDIA NOS ULTIMOS DIAS",
         unidade: "hPa",
-        sufixo: " hPa",
-        faixa: [300, 1100],
-        converter: valor => valor
+        sufixo: " hPa"
     },
     DHT22: {
         titulo: "UMIDADE NOS ÚLTIMOS DIAS",
         unidade: "%",
-        sufixo: "%",
-        faixa: [0, 100],
-        converter: valor => valor
+        sufixo: "%"
     },
     LDRTEMP: {
         titulo: "TEMPERATURA NOS ULTIMOS DIAS",
         unidade: "°C",
-        sufixo: " Cº",
-        faixa: [-40, 85],
-        converter: valor => valor
+        sufixo: " °C"
+    }
+};
+
+const ALERTAS = {
+    MQ135: {
+        condicao: valor => valor >= 1000,
+        mensagem: "Qualidade do ar ruim: concentração de gases acima de 1000 ppm."
+    },
+    DHT22: {
+        condicao: valor => valor <= 30,
+        mensagem: "Umidade do ar baixa: beba água e evite exercícios ao ar livre."
+    },
+    LDRTEMP: {
+        condicao: valor => valor >= 35,
+        mensagem: "Temperatura muito alta: risco de desconforto térmico."
     }
 };
 
@@ -73,13 +80,15 @@ function criarGrafico() {
         data: {
             labels: [],
 
-            datasets: [{
-                label: "",
-                data: [],
-                borderWidth: 2,
-                tension: 0.3,
-                fill: false
-            }]
+            datasets: [
+                {
+                    label: "",
+                    data: [],
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: false
+                }
+            ]
         },
 
         options: {
@@ -124,6 +133,22 @@ function atualizarGrafico() {
     grafico.update();
 }
 
+function ultimaLeitura(sensor) {
+    const lista = leituras[sensor];
+    return lista.length > 0 ? lista[lista.length - 1] : null;
+}
+
+function atualizarIndicadores() {
+    const mensagens = Object.entries(ALERTAS)
+        .filter(([sensor, alerta]) => {
+            const ultima = ultimaLeitura(sensor);
+            return ultima && alerta.condicao(ultima.valor);
+        })
+        .map(([, alerta]) => `<div class="alert alert-danger" role="alert">${alerta.mensagem}</div>`);
+
+    document.querySelector("#alertas").innerHTML = mensagens.join("");
+}
+
 function atualizarTabela() {
     const config = SENSORES[sensorAtual];
     const lista = leituras[sensorAtual];
@@ -156,6 +181,7 @@ function selecionarSensor(nome) {
 
     atualizarGrafico();
     atualizarTabela();
+    atualizarIndicadores();
 }
 
 function carregarHistorico(sensor, dados) {
@@ -169,24 +195,28 @@ function carregarHistorico(sensor, dados) {
     leituras[sensor] = anteriores.concat(recentes).slice(-MAX_LEITURAS);
     medias[sensor] = dados.medias || [];
 
+    atualizarIndicadores();
+
     if (sensor === sensorAtual) {
         atualizarGrafico();
         atualizarTabela();
     }
 }
 
-function registrarLeitura(sensor, valorBruto, retida) {
+function registrarLeitura(sensor, valorRecebido, retida) {
     if (retida && leituras[sensor].length > 0) {
         return;
     }
 
-    const valor = arredondar(SENSORES[sensor].converter(valorBruto));
+    const valor = arredondar(valorRecebido);
 
     leituras[sensor].push({ hora: new Date(), valor, retida });
 
     if (leituras[sensor].length > MAX_LEITURAS) {
         leituras[sensor].shift();
     }
+
+    atualizarIndicadores();
 
     if (sensor === sensorAtual) {
         atualizarTabela();
@@ -200,12 +230,18 @@ function conectarMQTT() {
     });
 
     cliente.on("connect", () => {
-        cliente.subscribe([TOPICO, TOPICO_HISTORICO]);
+        cliente.subscribe([TOPICO, TOPICO_HISTORICO, TOPICO_LOCALIZACAO]);
     });
 
     cliente.on("message", (topico, mensagem, pacote) => {
         try {
             const dados = JSON.parse(mensagem.toString());
+
+            if (topico === TOPICO_LOCALIZACAO) {
+                atualizarEstacao(dados);
+                return;
+            }
+
             const nomeTopico = topico.split("/").pop().toUpperCase();
 
             if (topico.startsWith("unip/grupo13/historico/")) {
@@ -216,17 +252,13 @@ function conectarMQTT() {
             }
 
             const sensor = String(dados.Sensor || nomeTopico).toUpperCase();
-            const valor = Number(dados.VALORCOLETADO);
+            const valor = Number(dados.VALOR);
 
             if (!SENSORES[sensor] || !Number.isFinite(valor)) {
                 return;
             }
 
-            const [minimo, maximo] = SENSORES[sensor].faixa;
-
-            if (valor >= minimo && valor <= maximo) {
-                registrarLeitura(sensor, valor, Boolean(pacote.retain));
-            }
+            registrarLeitura(sensor, valor, Boolean(pacote.retain));
         } catch (erro) {
             console.warn("Mensagem inválida recebida:", topico);
         }

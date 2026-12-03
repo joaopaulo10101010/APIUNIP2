@@ -34,6 +34,16 @@ class Conexao:
         pacoteRecebido_codigo INTEGER,
         FOREIGN KEY(pacoteRecebido_codigo) REFERENCES tb_pacotesRecebidos(codigo)
     );
+
+    CREATE TABLE IF NOT EXISTS tb_estacao(
+        codigo INTEGER PRIMARY KEY,
+        nome VARCHAR(60) NOT NULL DEFAULT 'Estação Grupo 13',
+        latitude DOUBLE NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+        longitude DOUBLE NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+        precisao_metros DOUBLE,
+        origem VARCHAR(20) NOT NULL DEFAULT 'WINDOWS',
+        data_hora_atualizacao DATETIME NOT NULL
+    );
     """
 
     def __init__(self):
@@ -50,6 +60,7 @@ class Conexao:
 
         try:
             conexao.executescript(self.QueryBanco)
+
             conexao.commit()
 
         except:

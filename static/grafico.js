@@ -4,28 +4,32 @@ const mediasSensor = JSON.parse(elemento.dataset.medias);
 const unidadeSensor = elemento.dataset.unidade;
 const canvas = document.querySelector("#graficoSensor");
 
-if (canvas && mediasSensor.length > 0) {
+let graficoSensor = null;
 
-    const datas = mediasSensor.map(item => {
+function formatarDatasGrafico(medias) {
+    return medias.map(item => {
         const [ano, mes, dia] = item.data.split("-");
         return `${dia}/${mes}/${ano}`;
     });
+}
 
-    const valores = mediasSensor.map(item => item.media);
+function criarGraficoSensor(medias) {
 
-    new Chart(canvas, {
+    graficoSensor = new Chart(canvas, {
         type: "line",
 
         data: {
-            labels: datas,
+            labels: formatarDatasGrafico(medias),
 
-            datasets: [{
-                label: `Média diária (${unidadeSensor})`,
-                data: valores,
-                borderWidth: 2,
-                tension: 0.3,
-                fill: false
-            }]
+            datasets: [
+                {
+                    label: `Média diária (${unidadeSensor})`,
+                    data: medias.map(item => item.media),
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: false
+                }
+            ]
         },
 
         options: {
@@ -49,10 +53,39 @@ if (canvas && mediasSensor.length > 0) {
             }
         }
     });
+}
+
+function atualizarGraficoSensor(medias) {
+
+    if (!canvas || medias.length === 0) {
+        return;
+    }
+
+    if (!graficoSensor) {
+        const aviso = canvas.parentElement.querySelector(".aviso-sem-dados");
+
+        if (aviso) {
+            aviso.remove();
+        }
+
+        canvas.style.display = "";
+        criarGraficoSensor(medias);
+        return;
+    }
+
+    graficoSensor.data.labels = formatarDatasGrafico(medias);
+    graficoSensor.data.datasets[0].data = medias.map(item => item.media);
+    graficoSensor.update();
+}
+
+if (canvas && mediasSensor.length > 0) {
+
+    criarGraficoSensor(mediasSensor);
 
 } else if (canvas) {
 
-    canvas.parentElement.innerHTML =
-        "<p>Não existem dados suficientes para gerar o gráfico.</p>";
+    canvas.style.display = "none";
+    canvas.insertAdjacentHTML("afterend",
+        "<p class=\"aviso-sem-dados\">Não existem dados suficientes para gerar o gráfico.</p>");
 
 }

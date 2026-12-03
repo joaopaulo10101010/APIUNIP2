@@ -43,17 +43,17 @@ class Sensor:
         self.resultadosProcessados = _resultadosProcessados
         self.pacotesRecebidos = _pacotesRecebidos
 
-    def GetNome(self):
-        return self.sensor.nome
+#    def GetNome(self):
+#        return self.sensor.nome
 
-    def GetTipoValot(self):
-        return self.sensor.tipo_valor
+#    def GetTipoValot(self):
+#        return self.sensor.tipo_valor
 
-    def GetValorProcessado(self):
-        return self.resultadosProcessados.valor
+#    def GetValorProcessado(self):
+#        return self.resultadosProcessados.valor
 
-    def GetValorRecebido(self):
-        return self.pacotesRecebidos.valor
+#    def GetValorRecebido(self):
+#        return self.pacotesRecebidos.valor
 
-    def GetDataHoraRecebida(self):
-        return self.pacotesRecebidos.data_hora_registro
+#    def GetDataHoraRecebida(self):
+#        return self.pacotesRecebidos.data_hora_registro
