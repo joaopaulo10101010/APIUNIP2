@@ -613,3 +613,37 @@ body {
     }
 
 }
+
+.secao-medias {
+
+    grid-column: 1 / -1;
+
+}
+
+.secao-medias .containergraficolinhas {
+
+    min-height: auto;
+
+}
+
+.secao-medias .ContainerGrafico {
+
+    flex: none;
+
+    height: 380px;
+
+    min-height: 380px;
+
+}
+
+@media (max-width: 576px) {
+
+    .secao-medias .ContainerGrafico {
+
+        height: 300px;
+
+        min-height: 300px;
+
+    }
+
+}
