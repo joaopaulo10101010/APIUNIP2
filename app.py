@@ -12,6 +12,7 @@ app.secret_key = "chave123"
 
 con = Conexao()
 sensor = SensorRepositorio()
+clienteMqtt = ClienteMQTT(con)
 
 
 @app.route("/lista/<string:componente>", methods=["GET"])
@@ -70,6 +71,7 @@ def receber_sensor():
 
         SensorRepositorio.ConsumirDadosJson(con,sensore,horadoregistro,valorcoletado)
         ExibeInformacao(con, "Pacote salvo no banco de dados.")
+        clienteMqtt.publicar_historico(sensore)
 
         return jsonify({"mensagem": "Dados recebidos com sucesso!"})
 
@@ -86,11 +88,7 @@ if __name__ == "__main__":
 
     MODO_DEBUG = True
 
-    # Inicia o assinante MQTT (recebe os dados do ESP32 pelo broker).
-    # Com debug=True o Flask roda o app duas vezes (processo "vigia" + processo real);
-    # a checagem abaixo garante um único assinante, sem gravar leituras em dobro.
     if not MODO_DEBUG or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
-        ClienteMQTT(con).iniciar()
+        clienteMqtt.iniciar()
 
-    # host 0.0.0.0 = o dashboard aceita acessos de outros computadores/celulares da rede
     app.run(host="0.0.0.0", port=5000, debug=MODO_DEBUG)

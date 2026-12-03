@@ -2,6 +2,7 @@ const parametros = new URLSearchParams(window.location.search);
 
 const BROKER_URL = parametros.get("broker") || "wss://broker.hivemq.com:8884/mqtt";
 const TOPICO = "unip/grupo13/estacao/#";
+const TOPICO_HISTORICO = "unip/grupo13/historico/#";
 const MAX_PONTOS = 60;
 
 const SENSORES = {
@@ -44,8 +45,10 @@ const SENSORES = {
 };
 
 const historico = {};
+const mediasDiarias = {};
 let sensorSelecionado = "LDRTEMP";
 let grafico = null;
+let graficoMedias = null;
 
 function formatarHora(data) {
     return data.toLocaleTimeString("pt-BR");
@@ -71,6 +74,7 @@ function montarCartoes() {
         cartao.addEventListener("click", () => selecionarSensor(nome));
         painel.appendChild(cartao);
         historico[nome] = [];
+        mediasDiarias[nome] = [];
     });
 }
 
@@ -84,7 +88,11 @@ function selecionarSensor(nome) {
     document.querySelector("#tituloGrafico").textContent =
         `${SENSORES[nome].titulo} EM TEMPO REAL (${SENSORES[nome].unidade})`;
 
+    document.querySelector("#tituloMedias").textContent =
+        `${SENSORES[nome].titulo} - MÉDIA NOS ÚLTIMOS DIAS (${SENSORES[nome].unidade})`;
+
     atualizarGrafico();
+    atualizarGraficoMedias();
     atualizarTabela();
 }
 
@@ -111,6 +119,78 @@ function criarGrafico() {
             }
         }
     });
+}
+
+function criarGraficoMedias() {
+    graficoMedias = new Chart(document.querySelector("#graficoMedias"), {
+        type: "line",
+        data: {
+            labels: [],
+            datasets: [{
+                label: "",
+                data: [],
+                borderWidth: 2,
+                tension: 0.3,
+                fill: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            scales: {
+                x: { title: { display: true, text: "Data" } },
+                y: { title: { display: true, text: "Média" } }
+            }
+        }
+    });
+}
+
+function atualizarGraficoMedias() {
+    const medias = mediasDiarias[sensorSelecionado];
+    const config = SENSORES[sensorSelecionado];
+
+    graficoMedias.data.labels = medias.map(item => {
+        const [ano, mes, dia] = item.data.split("-");
+        return `${dia}/${mes}/${ano}`;
+    });
+    graficoMedias.data.datasets[0].data = medias.map(item => item.media);
+    graficoMedias.data.datasets[0].label = `Média diária (${config.unidade})`;
+    graficoMedias.options.scales.y.title.text = config.unidade;
+    graficoMedias.update();
+}
+
+function atualizarCartao(sensor, valor, textoHora) {
+    const config = SENSORES[sensor];
+    const cartao = document.querySelector(`#cartao-${sensor}`);
+    cartao.querySelector(".cartao-valor").textContent = formatarValor(sensor, valor);
+    cartao.querySelector(".cartao-hora").textContent = textoHora;
+    cartao.classList.toggle("alerta", Boolean(config.alerta && config.alerta(valor)));
+}
+
+function carregarHistorico(sensor, dados) {
+    const anteriores = (dados.leituras || [])
+        .map(item => ({ hora: new Date(item.hora), valor: Number(item.valor) }))
+        .filter(item => !isNaN(item.hora) && Number.isFinite(item.valor));
+
+    const ultimaHora = anteriores.length > 0 ? anteriores[anteriores.length - 1].hora : null;
+    const recentes = historico[sensor].filter(item => !item.retido && (!ultimaHora || item.hora > ultimaHora));
+
+    historico[sensor] = anteriores.concat(recentes).slice(-MAX_PONTOS);
+    mediasDiarias[sensor] = dados.medias || [];
+
+    const ultima = historico[sensor][historico[sensor].length - 1];
+    if (ultima) {
+        atualizarCartao(sensor, ultima.valor, `leitura de ${ultima.hora.toLocaleString("pt-BR")}`);
+    }
+
+    atualizarAlertas();
+
+    if (sensor === sensorSelecionado) {
+        atualizarGrafico();
+        atualizarGraficoMedias();
+        atualizarTabela();
+    }
 }
 
 function atualizarGrafico() {
@@ -156,15 +236,12 @@ function registrarLeitura(sensor, valorBruto, retido) {
     const valor = Math.round(config.converter(valorBruto) * 100) / 100;
     const hora = new Date();
 
-    historico[sensor].push({ hora, valor });
+    historico[sensor].push({ hora, valor, retido: Boolean(retido) });
     if (historico[sensor].length > MAX_PONTOS) {
         historico[sensor].shift();
     }
 
-    const cartao = document.querySelector(`#cartao-${sensor}`);
-    cartao.querySelector(".cartao-valor").textContent = formatarValor(sensor, valor);
-    cartao.querySelector(".cartao-hora").textContent = retido ? "última leitura enviada" : `atualizado às ${formatarHora(hora)}`;
-    cartao.classList.toggle("alerta", Boolean(config.alerta && config.alerta(valor)));
+    atualizarCartao(sensor, valor, retido ? "última leitura enviada" : `atualizado às ${formatarHora(hora)}`);
 
     atualizarAlertas();
 
@@ -187,7 +264,7 @@ function conectarMQTT() {
 
     cliente.on("connect", () => {
         definirStatus("Ao vivo", "online");
-        cliente.subscribe(TOPICO);
+        cliente.subscribe([TOPICO, TOPICO_HISTORICO]);
     });
 
     cliente.on("reconnect", () => definirStatus("Reconectando...", ""));
@@ -197,6 +274,14 @@ function conectarMQTT() {
     cliente.on("message", (topico, mensagem, pacote) => {
         try {
             const dados = JSON.parse(mensagem.toString());
+
+            if (topico.startsWith("unip/grupo13/historico/")) {
+                const sensorHistorico = topico.split("/").pop().toUpperCase();
+                if (SENSORES[sensorHistorico]) {
+                    carregarHistorico(sensorHistorico, dados);
+                }
+                return;
+            }
             const sensor = String(dados.Sensor || topico.split("/").pop()).toUpperCase();
             const valor = Number(dados.VALORCOLETADO);
 
@@ -221,5 +306,6 @@ function conectarMQTT() {
 
 montarCartoes();
 criarGrafico();
+criarGraficoMedias();
 selecionarSensor(sensorSelecionado);
 conectarMQTT();

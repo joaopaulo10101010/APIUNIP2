@@ -69,9 +69,11 @@ A pasta `docs/` contém uma versão estática do dashboard publicada no **GitHub
 
 O ESP32 publica com a opção *retain*, então quem abre a página já vê imediatamente a última leitura de cada sensor.
 
+O histórico também aparece para qualquer visitante: a cada leitura salva, o backend publica no tópico `unip/grupo13/historico/<SENSOR>` (com *retain*) as últimas 60 leituras e as médias diárias dos últimos 30 dias, tiradas do banco. A página carrega esse histórico ao abrir e acrescenta as leituras novas ao vivo. Se o backend estiver desligado, a página mostra o último histórico publicado mais as leituras ao vivo do ESP32.
+
 | Versão | Onde roda | O que mostra |
 |--------|-----------|--------------|
-| Dashboard público (`docs/`) | GitHub Pages | Leituras ao vivo, para qualquer pessoa no mundo |
+| Dashboard público (`docs/`) | GitHub Pages | Leituras ao vivo, últimas 60 leituras e médias diárias, para qualquer pessoa no mundo |
 | Dashboard completo (`app.py`) | PC/servidor com Flask | Histórico, médias diárias e banco de dados |
 
 Para publicar: no repositório do GitHub, vá em **Settings → Pages**, escolha a branch `main` e a pasta `/docs`, e salve. O link fica no formato `https://<usuario>.github.io/<repositorio>/`.
