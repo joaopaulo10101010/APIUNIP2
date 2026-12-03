@@ -20,6 +20,23 @@ const ALERTAS = {
     }
 };
 
+const CLASSIFICACOES = {
+    MQ135: [
+        { limite: 1000, texto: "Bom" },
+        { limite: 2000, texto: "Ruim" },
+        { limite: Infinity, texto: "Péssimo" }
+    ],
+    LDR: [
+        { limite: 50, texto: "Escuro" },
+        { limite: Infinity, texto: "Claro" }
+    ],
+    LDRTEMP: [
+        { limite: 18, texto: "Frio" },
+        { limite: 28, texto: "Normal" },
+        { limite: Infinity, texto: "Quente" }
+    ]
+};
+
 function formatarValor(valor) {
     return Number.isInteger(valor) ? valor.toFixed(1) : String(valor);
 }
@@ -50,6 +67,28 @@ function adicionarLinhas(leituras) {
     });
 }
 
+function mostrarIndicador(valores) {
+    const indicador = document.querySelector("#indicadorAtual");
+    const atual = valores[sensorPagina];
+
+    if (!atual) {
+        indicador.style.display = "none";
+        return;
+    }
+
+    let texto = `${formatarValor(atual.valor)}${sufixoPagina}`;
+
+    if (CLASSIFICACOES[sensorPagina]) {
+        const nivel = CLASSIFICACOES[sensorPagina].find(item => atual.valor < item.limite);
+
+        texto += ` · ${nivel.texto}`;
+    }
+
+    indicador.textContent = texto;
+    indicador.title = `Valor atual, leitura de ${atual.hora}`;
+    indicador.style.display = "";
+}
+
 async function atualizarPagina() {
     try {
         const [respostaAtual, respostaNovos, respostaEstacao] = await Promise.all([
@@ -64,6 +103,7 @@ async function atualizarPagina() {
         atualizarEstacao(await respostaEstacao.json());
 
         mostrarAlertas(valores);
+        mostrarIndicador(valores);
         adicionarLinhas(novos.leituras);
 
         if (novos.leituras.length > 0) {
