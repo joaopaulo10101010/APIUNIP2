@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, jsonify, abort, send_from_directory
 from SensorRepositorio import *
 from Funcoes import *
 from Connection import Conexao
@@ -134,7 +134,7 @@ def novas_leituras(componente):
 
 @app.route("/publico", methods=["GET"])
 def pagina_publica():
-    return render_template("publico.html")
+    return send_from_directory(app.root_path, "index.html")
 
 
 MQTT_BROKER = "broker.hivemq.com"

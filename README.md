@@ -23,10 +23,9 @@ O fluxo do projeto é dividido em três partes principais:
 ## Estrutura do Projeto
 
 ```text
-├── .github/workflows/
-│   └── pages.yml           # Publica o dashboard público no GitHub Pages
+├── index.html              # Dashboard público (GitHub Pages e rota /publico)
 ├── static/                 # CSS, imagens e scripts (gráfico, tempo real, mapa e página pública)
-├── templates/              # Páginas HTML do dashboard (Bootstrap), do log e a página pública (publico.html)
+├── templates/              # Páginas HTML do dashboard (Bootstrap) e do log
 ├── app.py                  # Servidor Flask, rotas, endpoint /sensor/insert e publicação MQTT
 ├── Connection.py           # Gerenciamento do SQLite e criação automática das tabelas
 ├── Funcoes.py              # Funções auxiliares, gravação de logs e localização pelo Windows
@@ -98,7 +97,7 @@ No ESP32: ajuste o Wi-Fi e o `API_URL` (IP do computador que roda a API) no cód
 
 ### Dashboard público (acesso de qualquer lugar do mundo)
 
-A página `templates/publico.html` (com `static/publico.js`) é uma versão estática do dashboard publicada no **GitHub Pages** e também servida pelo Flask em `/publico`. Ela se conecta diretamente ao broker MQTT pelo navegador (`wss://broker.hivemq.com:8884/mqtt`) e mostra as leituras da estação em tempo real, com gráfico, tabela e alertas visuais (RF04). As leituras chegam ao vivo enquanto a API estiver rodando; com ela desligada, a página mostra as últimas leituras e o último histórico publicados.
+A página `index.html`, na raiz do projeto (com `static/publico.js`), é uma versão estática do dashboard publicada no **GitHub Pages** e também servida pelo Flask em `/publico`. Ela se conecta diretamente ao broker MQTT pelo navegador (`wss://broker.hivemq.com:8884/mqtt`) e mostra as leituras da estação em tempo real, com gráfico, tabela e alertas visuais (RF04). As leituras chegam ao vivo enquanto a API estiver rodando; com ela desligada, a página mostra as últimas leituras e o último histórico publicados.
 
 A API publica com a opção *retain*, então quem abre a página já vê imediatamente a última leitura de cada sensor.
 
@@ -106,7 +105,7 @@ O histórico também aparece para qualquer visitante: a cada leitura salva, o ba
 
 | Versão | Onde roda | O que mostra |
 |--------|-----------|--------------|
-| Dashboard público (`publico.html`) | GitHub Pages e `/publico` | Leituras ao vivo, últimas 60 leituras e médias diárias, para qualquer pessoa no mundo |
+| Dashboard público (`index.html`) | GitHub Pages e `/publico` | Leituras ao vivo, últimas 60 leituras e médias diárias, para qualquer pessoa no mundo |
 | Dashboard completo (`app.py`) | PC/servidor com Flask | Histórico, médias diárias e banco de dados |
 
-Para publicar: no repositório do GitHub, vá em **Settings → Pages** e, em **Source**, escolha **GitHub Actions**. A cada push na `main`, o arquivo `.github/workflows/pages.yml` monta o site com `templates/publico.html` e os arquivos de `static/` e publica. O link fica no formato `https://<usuario>.github.io/<repositorio>/`.
+Para publicar: no repositório do GitHub, vá em **Settings → Pages**, escolha **Deploy from a branch**, a branch `main` e a pasta `/ (root)`, e salve. O GitHub Pages abre o `index.html` da raiz, que usa os arquivos de `static/`. O link fica no formato `https://<usuario>.github.io/<repositorio>/`.
